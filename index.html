@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Фотокнига — гортати</title>
+<meta name="claude:search" content="Віртуальна фотокнига без підписів, яку можна гортати розворот за розворотом. Сторінки перегортаються з анімацією, є стрілки, свайп і повзунок для переходу до будь-якого аркуша. Схоже на перегляд друкованого фотоальбому або flipbook.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1b1a19;--ink:#eceae6;--mute:#9b978f;--acc:#e8e2d6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid #3a3835;border-radius:999px;min-width:44px;height:44px;padding:0 16px;cursor:pointer}
+button:hover{border-color:#6b675f}button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.3;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:18px clamp(16px,3vw,40px) 0;flex-wrap:wrap}
+h1{font-weight:300;font-size:clamp(22px,3vw,32px);line-height:1.05;margin:0}
+#where{color:var(--mute);font-size:14px}
+main{flex:1;display:grid;place-items:center;padding:16px clamp(8px,3vw,40px);perspective:2600px}
+.book{position:relative;width:min(100%,calc((100vh - 190px)*1.413));aspect-ratio:1587/1123;box-shadow:0 30px 60px -20px #000,0 0 0 1px #000}
+.half{position:absolute;top:0;width:50%;height:100%;background-size:200% 100%;background-repeat:no-repeat;background-color:#fff}
+.L{left:0;background-position:left center}.R{right:0;background-position:right center}
+.book::after{content:"";position:absolute;inset:0 auto 0 50%;width:6%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(0,0,0,.12) 45%,rgba(0,0,0,.22) 50%,rgba(0,0,0,.12) 55%,transparent);pointer-events:none;z-index:5}
+.flip{position:absolute;top:0;width:50%;height:100%;transform-style:preserve-3d;display:none;z-index:4}
+.flip.next{left:50%;transform-origin:left center}.flip.prev{left:0;transform-origin:right center}
+.flip .face{position:absolute;inset:0;backface-visibility:hidden;background-size:200% 100%;background-repeat:no-repeat;background-color:#fff}
+.flip .back{transform:rotateY(180deg)}
+.flip.next .front{background-position:right center}.flip.next .back{background-position:left center}
+.flip.prev .front{background-position:left center}.flip.prev .back{background-position:right center}
+.flip .face::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 30%);opacity:0;transition:opacity .35s}
+.flip.go .face::after{opacity:1}
+.hit{position:absolute;top:0;width:50%;height:100%;z-index:6;cursor:pointer;background:none;border:0;border-radius:0;padding:0}
+.hit.l{left:0}.hit.r{right:0}
+</style>
+<header><h1>Фотокнига</h1><div id="where" aria-live="polite"></div></header>
+<main>
+<div class="book" id="book">
+<div class="half L" id="L"></div><div class="half R" id="R"></div>
+<div class="flip" id="F"><div class="face front" id="Ff"></div><div class="face back" id="Fb"></div></div>
+<button class="hit l" id="hl" aria-label="Попередній розворот"></button><button class="hit r" id="hr" aria-label="Наступний розворот"></button>
+</div>
+</main>
+<style>
+footer{display:flex;align-items:center;gap:12px;padding:0 clamp(16px,3vw,40px) 18px;flex-wrap:wrap}
+#seek{flex:1;accent-color:var(--acc);height:44px;min-width:160px}
+#n{color:var(--mute);font-size:14px;white-space:nowrap}
+</style>
+<footer>
+<button id="pv" aria-label="Попередній">←</button>
+<input id="seek" type="range" min="1" max="94" value="1" aria-label="Перейти до розвороту">
+<span id="n"></span>
+<button id="nx" aria-label="Наступний">→</button>
+</footer>
+<script>
+{
+const M=[{"s": 1, "b": "А", "c": "Усамітнення"}, {"s": 1, "b": "Б", "c": "Усамітнення"}, {"s": 2, "b": "А", "c": "Усамітнення"}, {"s": 2, "b": "Б", "c": "Усамітнення"}, {"s": 3, "b": "А", "c": "Усамітнення"}, {"s": 3, "b": "Б", "c": "Усамітнення"}, {"s": 4, "b": "А", "c": "Усамітнення"}, {"s": 4, "b": "Б", "c": "Усамітнення"}, {"s": 5, "b": "А", "c": "Ніч"}, {"s": 5, "b": "Б", "c": "Ніч"}, {"s": 6, "b": "А", "c": "Ніч"}, {"s": 6, "b": "Б", "c": "Ніч"}, {"s": 7, "b": "А", "c": "Ніч"}, {"s": 7, "b": "Б", "c": "Ніч"}, {"s": 8, "b": "А", "c": "Ніч"}, {"s": 8, "b": "Б", "c": "Ніч"}, {"s": 9, "b": "А", "c": "Ніч"}, {"s": 9, "b": "Б", "c": "Ніч"}, {"s": 10, "b": "А", "c": "Ніч"}, {"s": 10, "b": "Б", "c": "Ніч"}, {"s": 11, "b": "А", "c": "Ніч"}, {"s": 11, "b": "Б", "c": "Ніч"}, {"s": 12, "b": "А", "c": "Сон"}, {"s": 12, "b": "Б", "c": "Сон"}, {"s": 13, "b": "А", "c": "Сон"}, {"s": 13, "b": "Б", "c": "Сон"}, {"s": 14, "b": "А", "c": "Сон"}, {"s": 14, "b": "Б", "c": "Сон"}, {"s": 15, "b": "А", "c": "Сон"}, {"s": 15, "b": "Б", "c": "Сон"}, {"s": 16, "b": "А", "c": "Сон"}, {"s": 16, "b": "Б", "c": "Сон"}, {"s": 17, "b": "А", "c": "Сон"}, {"s": 17, "b": "Б", "c": "Сон"}, {"s": 18, "b": "А", "c": "Сон"}, {"s": 18, "b": "Б", "c": "Сон"}, {"s": 19, "b": "А", "c": "Сон"}, {"s": 19, "b": "Б", "c": "Сон"}, {"s": 20, "b": "А", "c": "Сон"}, {"s": 20, "b": "Б", "c": "Сон"}, {"s": 21, "b": "А", "c": "Пробудження"}, {"s": 21, "b": "Б", "c": "Пробудження"}, {"s": 22, "b": "А", "c": "Світло і вода"}, {"s": 22, "b": "Б", "c": "Світло і вода"}, {"s": 23, "b": "А", "c": "Світло і вода"}, {"s": 23, "b": "Б", "c": "Світло і вода"}, {"s": 24, "b": "А", "c": "Зустріч"}, {"s": 24, "b": "Б", "c": "Зустріч"}, {"s": 25, "b": "А", "c": "Вихід"}, {"s": 25, "b": "Б", "c": "Вихід"}, {"s": 26, "b": "А", "c": "Туман"}, {"s": 26, "b": "Б", "c": "Туман"}, {"s": 27, "b": "А", "c": "Туман"}, {"s": 27, "b": "Б", "c": "Туман"}, {"s": 28, "b": "А", "c": "Літо"}, {"s": 28, "b": "Б", "c": "Літо"}, {"s": 29, "b": "А", "c": "Літо"}, {"s": 29, "b": "Б", "c": "Літо"}, {"s": 30, "b": "А", "c": "Літо"}, {"s": 30, "b": "Б", "c": "Літо"}, {"s": 31, "b": "А", "c": "Літо"}, {"s": 31, "b": "Б", "c": "Літо"}, {"s": 32, "b": "А", "c": "Літо"}, {"s": 32, "b": "Б", "c": "Літо"}, {"s": 33, "b": "А", "c": "Літо"}, {"s": 33, "b": "Б", "c": "Літо"}, {"s": 34, "b": "А", "c": "Літо"}, {"s": 34, "b": "Б", "c": "Літо"}, {"s": 35, "b": "А", "c": "Море"}, {"s": 35, "b": "Б", "c": "Море"}, {"s": 36, "b": "А", "c": "Море"}, {"s": 36, "b": "Б", "c": "Море"}, {"s": 37, "b": "А", "c": "Море"}, {"s": 37, "b": "Б", "c": "Море"}, {"s": 38, "b": "А", "c": "Море"}, {"s": 38, "b": "Б", "c": "Море"}, {"s": 39, "b": "А", "c": "Весна"}, {"s": 39, "b": "Б", "c": "Весна"}, {"s": 40, "b": "А", "c": "Весна"}, {"s": 40, "b": "Б", "c": "Весна"}, {"s": 41, "b": "А", "c": "Весна"}, {"s": 41, "b": "Б", "c": "Весна"}, {"s": 42, "b": "А", "c": "Обличчя відкриваються"}, {"s": 42, "b": "Б", "c": "Обличчя відкриваються"}, {"s": 43, "b": "А", "c": "Обличчя відкриваються"}, {"s": 43, "b": "Б", "c": "Обличчя відкриваються"}, {"s": 44, "b": "А", "c": "Обличчя відкриваються"}, {"s": 44, "b": "Б", "c": "Обличчя відкриваються"}, {"s": 45, "b": "А", "c": "Обличчя відкриваються"}, {"s": 45, "b": "Б", "c": "Обличчя відкриваються"}, {"s": 46, "b": "А", "c": "Обличчя відкриваються"}, {"s": 46, "b": "Б", "c": "Обличчя відкриваються"}, {"s": 47, "b": "А", "c": "Обличчя відкриваються"}, {"s": 47, "b": "Б", "c": "Обличчя відкриваються"}];
+const N=M.length,src=i=>`img/${String(i+1).padStart(2,'0')}.jpg`;
+const $=id=>document.getElementById(id);
+const L=$('L'),R=$('R'),F=$('F'),Ff=$('Ff'),Fb=$('Fb');
+let cur=0,busy=false;
+const pre=[];const load=i=>{if(i>=0&&i<N&&!pre[i]){pre[i]=new Image();pre[i].src=src(i)}};
+const bg=(el,i)=>{el.style.backgroundImage=`url(${src(i)})`};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function show(i){cur=i;bg(L,i);bg(R,i);F.style.display='none';info();for(let k=-2;k<=3;k++)load(i+k)}
+function info(){const m=M[cur];$('where').textContent=`${m.c} · аркуш ${m.s}, бік ${m.b}`;$('n').textContent=`${cur+1} / ${N}`;$('seek').value=cur+1;$('pv').disabled=$('hl').disabled=cur===0;$('nx').disabled=$('hr').disabled=cur===N-1;try{history.replaceState(null,'','#p'+(cur+1))}catch(e){}}
+function turn(d){
+ const t=cur+d;if(busy||t<0||t>=N)return;
+ if(reduce){show(t);return}
+ busy=true;F.className='flip '+(d>0?'next':'prev');
+ if(d>0){bg(R,t);bg(Ff,cur);bg(Fb,t)}else{bg(L,t);bg(Ff,cur);bg(Fb,t)}
+ F.style.transition='none';F.style.transform='rotateY(0deg)';F.style.display='block';
+ F.getBoundingClientRect();
+ F.style.transition='transform .75s cubic-bezier(.45,.05,.3,1)';F.classList.add('go');
+ F.style.transform=`rotateY(${d>0?-180:180}deg)`;
+ const done=()=>{F.removeEventListener('transitionend',done);busy=false;show(t)};
+ F.addEventListener('transitionend',done);setTimeout(()=>{if(busy)done()},1100);
+}
+$('nx').onclick=$('hr').onclick=()=>turn(1);$('pv').onclick=$('hl').onclick=()=>turn(-1);
+$('seek').oninput=e=>show(+e.target.value-1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}});
+let x0=null;$('book').addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+$('book').addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)turn(dx<0?1:-1);x0=null});
+const h=parseInt((location.hash.match(/^#p(\d+)$/)||[])[1]);show(h>=1&&h<=N?h-1:0);
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#p(\d+)$/);if(m&&+m[1]-1!==cur)show(Math.min(N,Math.max(1,+m[1]))-1)});
+}
+</script>
+</body>
+</html>
